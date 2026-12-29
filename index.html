@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bình Tưới Nước Di Động Thông Minh - IoT Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body class="bg-emerald-50 text-slate-800 min-h-screen font-sans">
+
+  <!-- Header -->
+  <header class="bg-emerald-700 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-seedling"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Bình Tưới Nước Thông Minh</h1>
+          <p class="text-xs text-emerald-100">Bảng điều khiển IoT di động (ESP32 / ESP8266)</p>
+        </div>
+      </div>
+
+      <!-- WiFi Status Button -->
+      <button id="wifiBtn" onclick="toggleWifi()" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-emerald-500 hover:bg-emerald-400 transition">
+        <i id="wifiIcon" class="fa-solid fa-wifi"></i>
+        <span id="wifiText">Đã kết nối WiFi</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Warning Banner -->
+    <div id="alertBanner" class="hidden bg-red-100 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg flex items-center gap-3 shadow-sm">
+      <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+      <span id="alertText" class="font-medium"></span>
+    </div>
+
+    <!-- Sensor Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Soil Moisture -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-sm font-semibold text-slate-500">Độ ẩm đất</span>
+          <i class="fa-solid fa-droplet text-emerald-600 text-lg"></i>
+        </div>
+        <div class="text-3xl font-bold text-slate-800"><span id="soilValue">55</span>%</div>
+        <div class="w-full bg-slate-200 rounded-full h-2.5 mt-3 overflow-hidden">
+          <div id="soilBar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 55%"></div>
+        </div>
+        <p id="soilStatus" class="text-xs text-emerald-700 mt-2 font-medium">Độ ẩm lý tưởng</p>
+      </div>
+
+      <!-- Water Level -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-sm font-semibold text-slate-500">Mực nước trong bình</span>
+          <i class="fa-solid fa-glass-water text-sky-500 text-lg"></i>
+        </div>
+        <div class="text-3xl font-bold text-slate-800"><span id="waterValue">75</span>%</div>
+        <div class="w-full bg-slate-200 rounded-full h-2.5 mt-3 overflow-hidden">
+          <div id="waterBar" class="bg-sky-500 h-2.5 rounded-full transition-all duration-300" style="width: 75%"></div>
+        </div>
+        <p id="waterStatus" class="text-xs text-sky-700 mt-2 font-medium">Lượng nước dồi dào</p>
+      </div>
+
+      <!-- Pump Status -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-slate-500">Trạng thái máy bơm</span>
+          <i id="pumpIcon" class="fa-solid fa-power-off text-slate-400 text-lg"></i>
+        </div>
+        <div class="my-2">
+          <span id="pumpBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-600">
+            <span id="pumpDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+            <span id="pumpText">Đang tắt</span>
+          </span>
+        </div>
+        <p id="modeNote" class="text-xs text-slate-500">Chế độ hiện tại: Tự động</p>
+      </div>
+    </div>
+
+    <!-- Controls & Log -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Control Panel -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100 space-y-4">
+        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-emerald-600"></i> Bảng điều khiển
+        </h2>
+
+        <!-- Mode Toggle -->
+        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl">
+          <div>
+            <p class="text-sm font-semibold">Chế độ tự động</p>
+            <p class="text-xs text-slate-500">Tự bật bơm khi độ ẩm đất dưới 40%</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="autoModeToggle" class="sr-only peer" checked onchange="onModeChange()">
+            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+          </label>
+        </div>
+
+        <!-- Manual Pump Button -->
+        <button id="manualPumpBtn" onclick="toggleManualPump()" class="w-full py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-faucet-drip"></i>
+          <span id="manualBtnText">Bật bơm thủ công</span>
+        </button>
+      </div>
+
+      <!-- Activity Log -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i> Nhật ký hoạt động
+          </h2>
+          <button onclick="clearLog()" class="text-xs text-slate-400 hover:text-slate-600">Xóa</button>
+        </div>
+        <ul id="logList" class="text-sm space-y-2 max-h-40 overflow-y-auto pr-1 text-slate-600">
+          <li class="text-xs text-slate-400">Hệ thống đã sẵn sàng...</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Demo Simulation Panel -->
+    <div class="bg-slate-900 text-slate-100 rounded-2xl p-5 shadow-lg space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h2 class="text-base font-bold flex items-center gap-2 text-emerald-400">
+          <i class="fa-solid fa-flask"></i> Khu vực giả lập cảm biến (Dùng khi thuyết trình)
+        </h2>
+        <span class="text-xs text-slate-400">Kéo thanh trượt để mô phỏng số liệu từ ESP32</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <div class="flex justify-between text-sm mb-1">
+            <label for="soilSlider">Giả lập Độ ẩm đất</label>
+            <span class="font-bold text-emerald-400"><span id="soilSliderVal">55</span>%</span>
+          </div>
+          <input id="soilSlider" type="range" min="0" max="100" value="55" oninput="updateSimulation()" class="w-full accent-emerald-500 cursor-pointer" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-sm mb-1">
+            <label for="waterSlider">Giả lập Mực nước trong bình</label>
+            <span class="font-bold text-sky-400"><span id="waterSliderVal">75</span>%</span>
+          </div>
+          <input id="waterSlider" type="range" min="0" max="100" value="75" oninput="updateSimulation()" class="w-full accent-sky-400 cursor-pointer" />
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    let wifiConnected = true;
+    let autoMode = true;
+    let pumpOn = false;
+    let soilMoisture = 55;
+    let waterLevel = 75;
+
+    function addLog(message) {
+      const list = document.getElementById('logList');
+      const time = new Date().toLocaleTimeString('vi-VN');
+      const li = document.createElement('li');
+      li.className = 'flex items-start gap-2 text-xs border-b border-slate-100 pb-1.5';
+      li.innerHTML = `<span class="text-slate-400 shrink-0">[${time}]</span><span>${message}</span>`;
+      list.prepend(li);
+    }
+
+    function clearLog() {
+      document.getElementById('logList').innerHTML = '<li class="text-xs text-slate-400">Đã xóa nhật ký.</li>';
+    }
+
+    function toggleWifi() {
+      wifiConnected = !wifiConnected;
+      const btn = document.getElementById('wifiBtn');
+      const icon = document.getElementById('wifiIcon');
+      const text = document.getElementById('wifiText');
+
+      if (wifiConnected) {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-emerald-500 hover:bg-emerald-400 transition';
+        icon.className = 'fa-solid fa-wifi';
+        text.textContent = 'Đã kết nối WiFi';
+        addLog('Đã khôi phục kết nối WiFi với thiết bị.');
+      } else {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-red-600 hover:bg-red-500 transition';
+        icon.className = 'fa-solid fa-wifi';
+        text.textContent = 'Mất kết nối WiFi';
+        addLog('Cảnh báo: Mất kết nối WiFi với bình tưới!');
+      }
+      renderUI();
+    }
+
+    function onModeChange() {
+      autoMode = document.getElementById('autoModeToggle').checked;
+      addLog(autoMode ? 'Chuyển sang chế độ Tự động.' : 'Chuyển sang chế độ Thủ công.');
+      evaluateAutoLogic();
+      renderUI();
+    }
+
+    function toggleManualPump() {
+      if (!wifiConnected) {
+        addLog('Không thể điều khiển: Đang mất kết nối WiFi.');
+        return;
+      }
+      if (waterLevel < 10 && !pumpOn) {
+        addLog('Không thể bật bơm: Bình sắp cạn nước (<10%).');
+        return;
+      }
+      if (autoMode) {
+        autoMode = false;
+        document.getElementById('autoModeToggle').checked = false;
+        addLog('Tự động chuyển sang chế độ Thủ công để điều khiển.');
+      }
+      pumpOn = !pumpOn;
+      addLog(pumpOn ? 'Đã bật máy bơm thủ công.' : 'Đã tắt máy bơm thủ công.');
+      renderUI();
+    }
+
+    function updateSimulation() {
+      soilMoisture = parseInt(document.getElementById('soilSlider').value, 10);
+      waterLevel = parseInt(document.getElementById('waterSlider').value, 10);
+      document.getElementById('soilSliderVal').textContent = soilMoisture;
+      document.getElementById('waterSliderVal').textContent = waterLevel;
+
+      evaluateAutoLogic();
+      renderUI();
+    }
+
+    function evaluateAutoLogic() {
+      if (!wifiConnected) return;
+
+      if (waterLevel < 10 && pumpOn) {
+        pumpOn = false;
+        addLog('Tự động NGẮT bơm khẩn cấp vì bình gần hết nước (<10%)!');
+        return;
+      }
+
+      if (autoMode) {
+        if (soilMoisture < 40 && waterLevel >= 10 && !pumpOn) {
+          pumpOn = true;
+          addLog(`Độ ẩm đất thấp (${soilMoisture}%), tự động BẬT máy bơm.`);
+        } else if (soilMoisture >= 40 && pumpOn) {
+          pumpOn = false;
+          addLog(`Độ ẩm đất đạt (${soilMoisture}%), tự động TẮT máy bơm.`);
+        }
+      }
+    }
+
+    function renderUI() {
+      // Soil UI
+      document.getElementById('soilValue').textContent = soilMoisture;
+      const soilBar = document.getElementById('soilBar');
+      const soilStatus = document.getElementById('soilStatus');
+      soilBar.style.width = soilMoisture + '%';
+      if (soilMoisture < 40) {
+        soilBar.className = 'bg-amber-500 h-2.5 rounded-full transition-all duration-300';
+        soilStatus.textContent = 'Đất khô - Cần tưới nước';
+        soilStatus.className = 'text-xs text-amber-600 mt-2 font-medium';
+      } else {
+        soilBar.className = 'bg-emerald-500 h-2.5 rounded-full transition-all duration-300';
+        soilStatus.textContent = 'Độ ẩm lý tưởng';
+        soilStatus.className = 'text-xs text-emerald-700 mt-2 font-medium';
+      }
+
+      // Water UI
+      document.getElementById('waterValue').textContent = waterLevel;
+      const waterBar = document.getElementById('waterBar');
+      const waterStatus = document.getElementById('waterStatus');
+      waterBar.style.width = waterLevel + '%';
+      if (waterLevel < 20) {
+        waterBar.className = 'bg-red-500 h-2.5 rounded-full transition-all duration-300';
+        waterStatus.textContent = 'Sắp hết nước! Hãy châm thêm';
+        waterStatus.className = 'text-xs text-red-600 mt-2 font-medium';
+      } else {
+        waterBar.className = 'bg-sky-500 h-2.5 rounded-full transition-all duration-300';
+        waterStatus.textContent = 'Lượng nước dồi dào';
+        waterStatus.className = 'text-xs text-sky-700 mt-2 font-medium';
+      }
+
+      // Pump UI
+      const pumpBadge = document.getElementById('pumpBadge');
+      const pumpDot = document.getElementById('pumpDot');
+      const pumpText = document.getElementById('pumpText');
+      const pumpIcon = document.getElementById('pumpIcon');
+      const manualBtn = document.getElementById('manualPumpBtn');
+      const manualBtnText = document.getElementById('manualBtnText');
+
+      if (pumpOn) {
+        pumpBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold bg-emerald-100 text-emerald-700';
+        pumpDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+        pumpText.textContent = 'Đang bơm nước...';
+        pumpIcon.className = 'fa-solid fa-faucet-drip text-emerald-600 text-lg';
+        manualBtn.className = 'w-full py-3 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition flex items-center justify-center gap-2';
+        manualBtnText.textContent = 'Tắt máy bơm';
+      } else {
+        pumpBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-600';
+        pumpDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+        pumpText.textContent = 'Đang tắt';
+        pumpIcon.className = 'fa-solid fa-power-off text-slate-400 text-lg';
+        manualBtn.className = 'w-full py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition flex items-center justify-center gap-2';
+        manualBtnText.textContent = 'Bật bơm thủ công';
+      }
+
+      manualBtn.disabled = !wifiConnected || (waterLevel < 10 && !pumpOn);
+      document.getElementById('modeNote').textContent = 'Chế độ hiện tại: ' + (autoMode ? 'Tự động' : 'Thủ công');
+
+      // Alert Banner
+      const alertBanner = document.getElementById('alertBanner');
+      const alertText = document.getElementById('alertText');
+      if (!wifiConnected) {
+        alertBanner.classList.remove('hidden');
+        alertText.textContent = 'Mất kết nối WiFi! Không thể gửi lệnh hoặc nhận số liệu mới từ bình tưới.';
+      } else if (waterLevel < 20) {
+        alertBanner.classList.remove('hidden');
+        alertText.textContent = waterLevel < 10
+          ? 'Nguy hiểm: Bình gần cạn nước (<10%), máy bơm đã tự ngắt để bảo vệ động cơ!'
+          : 'Cảnh báo: Mực nước trong bình dưới 20%, vui lòng châm thêm nước.';
+      } else {
+        alertBanner.classList.add('hidden');
+      }
+    }
+
+    renderUI();
+  </script>
+</body>
+</html>
