@@ -7,63 +7,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 </head>
-<script>
-(function () {
-  const TS_CHANNEL_ID = "3632176";
-  const TS_READ_KEY   = "MX8ZFZRZ94LC871C";
-  const POLL_MS       = 20000;
-
-  function findWaterCardElements() {
-    const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,p,span,div"));
-    const labelEl = headings.find(el =>
-      el.children.length === 0 && /mực nước trong bình/i.test(el.textContent || "")
-    );
-    const card = labelEl ? labelEl.closest("div.bg-white, div.rounded-xl, div.rounded-2xl, div.card, section") || labelEl.parentElement?.parentElement : null;
-    if (!card) return { valueEl: null, barEl: null };
-
-    const valueEl = Array.from(card.querySelectorAll("div,span,p,strong")).find(el =>
-      el.children.length === 0 && /^\s*\d+\s*%\s*$/.test(el.textContent || "")
-    ) || null;
-
-    const barEl = card.querySelector("[style*='width']") || null;
-    return { valueEl, barEl };
-  }
-
-  async function syncThingSpeakWater() {
-    const url = `https://api.thingspeak.com/channels/${TS_CHANNEL_ID}/feeds/last.json?api_key=${TS_READ_KEY}`;
-    try {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      const rawField = data.field1;
-      const pct = Number(rawField);
-      if (rawField === null || rawField === undefined || Number.isNaN(pct)) return;
-
-      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-      const { valueEl, barEl } = findWaterCardElements();
-
-      if (valueEl) valueEl.textContent = `${clamped}%`;
-      if (barEl) barEl.style.width = `${clamped}%`;
-
-      // Đồng bộ thêm với thanh trượt giả lập nếu có (không ép chạy nếu user đang kéo)
-      const rangeInput = Array.from(document.querySelectorAll("input[type='range']")).find(inp =>
-        /mực nước/i.test((inp.parentElement?.textContent || "") + (inp.id || "") + (inp.name || ""))
-      );
-      if (rangeInput && document.activeElement !== rangeInput) {
-        rangeInput.value = clamped;
-        rangeInput.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-    } catch (err) {
-      console.warn("ThingSpeak sync error:", err);
-    }
-  }
-
-  window.addEventListener("DOMContentLoaded", () => {
-    syncThingSpeakWater();
-    setInterval(syncThingSpeakWater, POLL_MS);
-  });
-})();
-</script>
 <body class="bg-emerald-50 text-slate-800 min-h-screen font-sans">
 
   <!-- Header -->
@@ -212,11 +155,17 @@
   </main>
 
   <script>
+    const TS_CHANNEL_ID = "3632176";
+    const TS_READ_KEY   = "MX8ZFZRZ94LC871C";
+    const POLL_MS       = 20000;
+
     let wifiConnected = true;
     let autoMode = true;
     let pumpOn = false;
     let soilMoisture = 55;
     let waterLevel = 75;
+    let lastSyncedEntryId = null;
+    let lastAlertMsg = "";
 
     function addLog(message) {
       const list = document.getElementById('logList');
@@ -307,8 +256,15 @@
       }
     }
 
+    function maybeNotify(msg) {
+      if (!msg || msg === lastAlertMsg) return;
+      lastAlertMsg = msg;
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("Bình Tưới Nước Thông Minh", { body: msg });
+      }
+    }
+
     function renderUI() {
-      // Soil UI
       document.getElementById('soilValue').textContent = soilMoisture;
       const soilBar = document.getElementById('soilBar');
       const soilStatus = document.getElementById('soilStatus');
@@ -323,7 +279,6 @@
         soilStatus.className = 'text-xs text-emerald-700 mt-2 font-medium';
       }
 
-      // Water UI
       document.getElementById('waterValue').textContent = waterLevel;
       const waterBar = document.getElementById('waterBar');
       const waterStatus = document.getElementById('waterStatus');
@@ -338,7 +293,6 @@
         waterStatus.className = 'text-xs text-sky-700 mt-2 font-medium';
       }
 
-      // Pump UI
       const pumpBadge = document.getElementById('pumpBadge');
       const pumpDot = document.getElementById('pumpDot');
       const pumpText = document.getElementById('pumpText');
@@ -365,23 +319,57 @@
       manualBtn.disabled = !wifiConnected || (waterLevel < 10 && !pumpOn);
       document.getElementById('modeNote').textContent = 'Chế độ hiện tại: ' + (autoMode ? 'Tự động' : 'Thủ công');
 
-      // Alert Banner
       const alertBanner = document.getElementById('alertBanner');
       const alertText = document.getElementById('alertText');
       if (!wifiConnected) {
         alertBanner.classList.remove('hidden');
         alertText.textContent = 'Mất kết nối WiFi! Không thể gửi lệnh hoặc nhận số liệu mới từ bình tưới.';
+        maybeNotify(alertText.textContent);
       } else if (waterLevel < 20) {
         alertBanner.classList.remove('hidden');
         alertText.textContent = waterLevel < 10
           ? 'Nguy hiểm: Bình gần cạn nước (<10%), máy bơm đã tự ngắt để bảo vệ động cơ!'
           : 'Cảnh báo: Mực nước trong bình dưới 20%, vui lòng châm thêm nước.';
+        maybeNotify(alertText.textContent);
       } else {
         alertBanner.classList.add('hidden');
+        lastAlertMsg = "";
+      }
+    }
+
+    async function syncThingSpeakWater() {
+      if (!wifiConnected) return;
+      const url = `https://api.thingspeak.com/channels/${TS_CHANNEL_ID}/feeds/last.json?api_key=${TS_READ_KEY}`;
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const pct = Number(data.field1);
+        if (data.field1 === null || data.field1 === undefined || Number.isNaN(pct)) return;
+
+        waterLevel = Math.max(0, Math.min(100, Math.round(pct)));
+
+        const waterSlider = document.getElementById('waterSlider');
+        if (waterSlider && document.activeElement !== waterSlider) {
+          waterSlider.value = waterLevel;
+          document.getElementById('waterSliderVal').textContent = waterLevel;
+        }
+
+        if (data.entry_id && data.entry_id !== lastSyncedEntryId) {
+          lastSyncedEntryId = data.entry_id;
+          addLog(`Đồng bộ ThingSpeak #${data.entry_id}: mực nước ${waterLevel}%.`);
+        }
+
+        evaluateAutoLogic();
+        renderUI();
+      } catch (err) {
+        console.warn("ThingSpeak sync error:", err);
       }
     }
 
     renderUI();
+    syncThingSpeakWater();
+    setInterval(syncThingSpeakWater, POLL_MS);
   </script>
 </body>
 </html>
