@@ -7,6 +7,63 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 </head>
+<script>
+(function () {
+  const TS_CHANNEL_ID = "3632176";
+  const TS_READ_KEY   = "MX8ZFZRZ94LC871C";
+  const POLL_MS       = 20000;
+
+  function findWaterCardElements() {
+    const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,p,span,div"));
+    const labelEl = headings.find(el =>
+      el.children.length === 0 && /mực nước trong bình/i.test(el.textContent || "")
+    );
+    const card = labelEl ? labelEl.closest("div.bg-white, div.rounded-xl, div.rounded-2xl, div.card, section") || labelEl.parentElement?.parentElement : null;
+    if (!card) return { valueEl: null, barEl: null };
+
+    const valueEl = Array.from(card.querySelectorAll("div,span,p,strong")).find(el =>
+      el.children.length === 0 && /^\s*\d+\s*%\s*$/.test(el.textContent || "")
+    ) || null;
+
+    const barEl = card.querySelector("[style*='width']") || null;
+    return { valueEl, barEl };
+  }
+
+  async function syncThingSpeakWater() {
+    const url = `https://api.thingspeak.com/channels/${TS_CHANNEL_ID}/feeds/last.json?api_key=${TS_READ_KEY}`;
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const rawField = data.field1;
+      const pct = Number(rawField);
+      if (rawField === null || rawField === undefined || Number.isNaN(pct)) return;
+
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      const { valueEl, barEl } = findWaterCardElements();
+
+      if (valueEl) valueEl.textContent = `${clamped}%`;
+      if (barEl) barEl.style.width = `${clamped}%`;
+
+      // Đồng bộ thêm với thanh trượt giả lập nếu có (không ép chạy nếu user đang kéo)
+      const rangeInput = Array.from(document.querySelectorAll("input[type='range']")).find(inp =>
+        /mực nước/i.test((inp.parentElement?.textContent || "") + (inp.id || "") + (inp.name || ""))
+      );
+      if (rangeInput && document.activeElement !== rangeInput) {
+        rangeInput.value = clamped;
+        rangeInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } catch (err) {
+      console.warn("ThingSpeak sync error:", err);
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncThingSpeakWater();
+    setInterval(syncThingSpeakWater, POLL_MS);
+  });
+})();
+</script>
 <body class="bg-emerald-50 text-slate-800 min-h-screen font-sans">
 
   <!-- Header -->
