@@ -3,152 +3,362 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bình Tưới Nước Di Động Thông Minh - IoT Dashboard</title>
+  <title>🌱 Khu Vườn Mini - Bình Tưới Nước Thông Minh</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Quicksand', sans-serif;
+      background-color: #f4efe6;
+      color: #4a4036;
+    }
+    .wood-card {
+      background: #fffdf9;
+      border: 3px solid #d9c3a9;
+      box-shadow: 0 6px 0 #c4aa8b;
+      border-radius: 24px;
+    }
+    .btn-cozy {
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-cozy:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0,0,0,0.2) !important;
+    }
+    /* Animations */
+    @keyframes floatCloud {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(8px); }
+    }
+    @keyframes wagTail {
+      0%, 100% { transform: rotate(-12deg); }
+      50% { transform: rotate(18deg); }
+    }
+    @keyframes bounceSoft {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes waterDrop {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(32px) scale(0.7); opacity: 0; }
+    }
+    @keyframes sparkle {
+      0%, 100% { opacity: 0.2; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.2); }
+    }
+    .cloud-move { animation: floatCloud 6s ease-in-out infinite; }
+    .tail-wag { transform-origin: 416px 318px; animation: wagTail 0.6s ease-in-out infinite; }
+    .plant-happy { animation: bounceSoft 2.5s ease-in-out infinite; }
+    .drop-anim { animation: waterDrop 0.9s linear infinite; }
+    .sparkle-anim { animation: sparkle 1.4s ease-in-out infinite; }
+  </style>
 </head>
-<body class="bg-emerald-50 text-slate-800 min-h-screen font-sans">
+<body class="min-h-screen pb-10">
 
   <!-- Header -->
-  <header class="bg-emerald-700 text-white shadow-md">
-    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl">
-          <i class="fa-solid fa-seedling"></i>
-        </div>
-        <div>
-          <h1 class="text-lg font-bold leading-tight">Bình Tưới Nước Thông Minh</h1>
-          <p class="text-xs text-emerald-100">Bảng điều khiển IoT di động (ESP32 / ESP8266)</p>
-        </div>
+  <header class="max-w-5xl mx-auto px-4 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-[#a8c6b1] border-2 border-[#7fa189] flex items-center justify-center text-2xl shadow-sm">
+        🏡
       </div>
-
-      <!-- WiFi Status Button -->
-      <button id="wifiBtn" onclick="toggleWifi()" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-emerald-500 hover:bg-emerald-400 transition">
-        <i id="wifiIcon" class="fa-solid fa-wifi"></i>
-        <span id="wifiText">Đã kết nối WiFi</span>
-      </button>
+      <div>
+        <h1 class="text-xl font-bold text-[#3f5946]">Khu Vườn Mini Thông Minh 🌱</h1>
+        <p class="text-xs font-semibold text-[#7a6d5e]">Bảng điều khiển bình tưới IoT (ESP32 / ThingSpeak)</p>
+      </div>
     </div>
+
+    <button id="wifiBtn" onclick="toggleWifi()" class="btn-cozy flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold bg-[#7eb08c] text-white border-2 border-[#5d8a6a] shadow-[0_3px_0_#5d8a6a]">
+      <span id="wifiIcon">📶</span>
+      <span id="wifiText">Đã kết nối WiFi</span>
+    </button>
   </header>
 
-  <!-- Main Content -->
-  <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+  <main class="max-w-5xl mx-auto px-4 space-y-5">
 
     <!-- Warning Banner -->
-    <div id="alertBanner" class="hidden bg-red-100 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg flex items-center gap-3 shadow-sm">
-      <i class="fa-solid fa-triangle-exclamation text-xl"></i>
-      <span id="alertText" class="font-medium"></span>
+    <div id="alertBanner" class="hidden bg-[#fde8e8] border-2 border-[#e07a7a] text-[#8f2f2f] px-4 py-3 rounded-2xl flex items-center gap-3 shadow-sm font-semibold text-sm">
+      <span class="text-xl">⚠️</span>
+      <span id="alertText"></span>
     </div>
 
-    <!-- Sensor Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Soil Moisture -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-sm font-semibold text-slate-500">Độ ẩm đất</span>
-          <i class="fa-solid fa-droplet text-emerald-600 text-lg"></i>
-        </div>
-        <div class="text-3xl font-bold text-slate-800"><span id="soilValue">55</span>%</div>
-        <div class="w-full bg-slate-200 rounded-full h-2.5 mt-3 overflow-hidden">
-          <div id="soilBar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 55%"></div>
-        </div>
-        <p id="soilStatus" class="text-xs text-emerald-700 mt-2 font-medium">Độ ẩm lý tưởng</p>
-      </div>
+    <!-- Cozy Room Game Scene (SVG) -->
+    <div class="wood-card p-3 overflow-hidden">
+      <div class="relative w-full aspect-[16/9] md:aspect-[21/9] rounded-2xl overflow-hidden border-2 border-[#e5d5c0] bg-[#c8dbc9]">
+        <svg id="roomScene" viewBox="0 0 800 380" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+          <!-- Wall -->
+          <rect x="0" y="0" width="800" height="205" fill="#c7dbc8" />
+          <!-- Baseboard -->
+          <rect x="0" y="196" width="800" height="12" fill="#f5ede1" stroke="#d5c5b0" stroke-width="2" />
+          <!-- Floor -->
+          <rect x="0" y="208" width="800" height="172" fill="#dfba8a" />
+          <!-- Wood Planks -->
+          <g stroke="#c69c6d" stroke-width="2" opacity="0.65">
+            <line x1="0" y1="250" x2="800" y2="250" />
+            <line x1="0" y1="295" x2="800" y2="295" />
+            <line x1="0" y1="340" x2="800" y2="340" />
+            <line x1="110" y1="208" x2="60" y2="380" />
+            <line x1="250" y1="208" x2="220" y2="380" />
+            <line x1="400" y1="208" x2="400" y2="380" />
+            <line x1="550" y1="208" x2="580" y2="380" />
+            <line x1="690" y1="208" x2="740" y2="380" />
+          </g>
 
-      <!-- Water Level -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-sm font-semibold text-slate-500">Mực nước trong bình</span>
-          <i class="fa-solid fa-glass-water text-sky-500 text-lg"></i>
-        </div>
-        <div class="text-3xl font-bold text-slate-800"><span id="waterValue">75</span>%</div>
-        <div class="w-full bg-slate-200 rounded-full h-2.5 mt-3 overflow-hidden">
-          <div id="waterBar" class="bg-sky-500 h-2.5 rounded-full transition-all duration-300" style="width: 75%"></div>
-        </div>
-        <p id="waterStatus" class="text-xs text-sky-700 mt-2 font-medium">Lượng nước dồi dào</p>
-      </div>
+          <!-- Left Window -->
+          <g>
+            <rect x="115" y="34" width="145" height="118" rx="6" fill="#fffaf2" stroke="#c9b49a" stroke-width="5" />
+            <rect id="skyLeft" x="122" y="41" width="131" height="104" fill="#b8dff2" />
+            <circle id="sunLeft" cx="215" cy="70" r="18" fill="#ffe066" />
+            <g class="cloud-move" fill="#ffffff" opacity="0.95">
+              <circle cx="165" cy="88" r="18" />
+              <circle cx="188" cy="82" r="22" />
+              <circle cx="210" cy="92" r="16" />
+              <rect x="155" y="88" width="60" height="20" rx="10" />
+            </g>
+            <line x1="187" y1="41" x2="187" y2="145" stroke="#c9b49a" stroke-width="4" />
+            <line x1="122" y1="93" x2="253" y2="93" stroke="#c9b49a" stroke-width="4" />
+          </g>
 
-      <!-- Pump Status -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100 flex flex-col justify-between">
+          <!-- Right Window -->
+          <g>
+            <rect x="540" y="34" width="145" height="118" rx="6" fill="#fffaf2" stroke="#c9b49a" stroke-width="5" />
+            <rect id="skyRight" x="547" y="41" width="131" height="104" fill="#b8dff2" />
+            <circle id="sunRight" cx="635" cy="72" r="18" fill="#ffe066" />
+            <g class="cloud-move" fill="#ffffff" opacity="0.95" style="animation-delay: -2s;">
+              <circle cx="585" cy="68" r="15" />
+              <circle cx="605" cy="66" r="18" />
+              <circle cx="622" cy="72" r="13" />
+            </g>
+            <line x1="612" y1="41" x2="612" y2="145" stroke="#c9b49a" stroke-width="4" />
+            <line x1="547" y1="93" x2="678" y2="93" stroke="#c9b49a" stroke-width="4" />
+          </g>
+
+          <!-- Leaf Rugs -->
+          <path d="M40 315 Q190 265 360 315 Q190 365 40 315 Z" fill="#82b886" stroke="#5d9161" stroke-width="3" />
+          <path d="M40 315 Q190 315 360 315" stroke="#6aa36e" stroke-width="2" fill="none" />
+          <path d="M440 315 Q600 265 760 315 Q600 365 440 315 Z" fill="#82b886" stroke="#5d9161" stroke-width="3" />
+          <path d="M440 315 Q600 315 760 315" stroke="#6aa36e" stroke-width="2" fill="none" />
+
+          <!-- Pallet Table (Left) -->
+          <g>
+            <rect x="145" y="218" width="165" height="22" rx="3" fill="#e6cfa8" stroke="#b89b72" stroke-width="2.5" />
+            <rect x="145" y="242" width="22" height="22" fill="#c9ae85" stroke="#a68a62" stroke-width="2" />
+            <rect x="216" y="242" width="22" height="22" fill="#c9ae85" stroke="#a68a62" stroke-width="2" />
+            <rect x="288" y="242" width="22" height="22" fill="#c9ae85" stroke="#a68a62" stroke-width="2" />
+            <rect x="145" y="254" width="165" height="10" rx="2" fill="#d9be93" stroke="#b89b72" stroke-width="2" />
+          </g>
+
+          <!-- Wooden Stool (Right) -->
+          <g>
+            <line x1="468" y1="220" x2="458" y2="255" stroke="#8f6b47" stroke-width="5" stroke-linecap="round" />
+            <line x1="510" y1="220" x2="520" y2="255" stroke="#8f6b47" stroke-width="5" stroke-linecap="round" />
+            <rect x="455" y="210" width="68" height="12" rx="5" fill="#b5895f" stroke="#7d5c3c" stroke-width="2.5" />
+          </g>
+
+          <!-- Plant 1: Cactus on Pallet -->
+          <g transform="translate(185, 168)" class="plant-group">
+            <rect x="-15" y="24" width="30" height="26" rx="4" fill="#f7efe6" stroke="#b89b72" stroke-width="2" />
+            <path d="M-8 24 L-8 8 A8 8 0 0 1 8 8 L8 24 Z" fill="#70b879" stroke="#47804e" stroke-width="2" />
+            <circle cx="0" cy="-1" r="4" fill="#f28ca6" />
+            <circle cx="-5" cy="36" r="2" fill="#4a4036" /><circle cx="5" cy="36" r="2" fill="#4a4036" />
+            <path d="M-3 40 Q0 43 3 40" stroke="#4a4036" stroke-width="1.5" fill="none" />
+          </g>
+
+          <!-- Plant 2: Succulent on Pallet -->
+          <g transform="translate(260, 168)" class="plant-group">
+            <rect x="-15" y="24" width="30" height="26" rx="4" fill="#fce38a" stroke="#c9a84c" stroke-width="2" />
+            <ellipse cx="0" cy="18" rx="16" ry="8" fill="#89b8a5" stroke="#5c8a77" stroke-width="2" />
+            <ellipse cx="0" cy="13" rx="11" ry="6" fill="#a2cfbd" stroke="#5c8a77" stroke-width="1.5" />
+            <circle cx="-5" cy="36" r="2" fill="#4a4036" /><circle cx="5" cy="36" r="2" fill="#4a4036" />
+            <path d="M-3 40 Q0 43 3 40" stroke="#4a4036" stroke-width="1.5" fill="none" />
+          </g>
+
+          <!-- Plant 3: Small Flower on Stool -->
+          <g transform="translate(489, 160)" class="plant-group">
+            <rect x="-16" y="24" width="32" height="26" rx="4" fill="#9cc4a2" stroke="#68916e" stroke-width="2" />
+            <path d="M-12 24 Q-16 8 -2 12 Q-6 2 0 10 Q6 2 4 12 Q16 8 12 24 Z" fill="#5e9e66" stroke="#3f7346" stroke-width="2" />
+            <circle cx="-5" cy="4" r="3" fill="#ffffff" /><circle cx="5" cy="3" r="3" fill="#ffffff" />
+            <circle cx="-5" cy="36" r="2" fill="#4a4036" /><circle cx="5" cy="36" r="2" fill="#4a4036" />
+            <path d="M-3 40 Q0 43 3 40" stroke="#4a4036" stroke-width="1.5" fill="none" />
+          </g>
+
+          <!-- Plant 4: Snake Plant (Bottom Left) -->
+          <g transform="translate(150, 260)" class="plant-group">
+            <polygon points="-24,18 24,18 19,58 -19,58" fill="#c99b6d" stroke="#8f663e" stroke-width="2.5" />
+            <path d="M-12 18 L-18 -14 L-6 18 Z" fill="#6ab06e" stroke="#3f7543" stroke-width="2" />
+            <path d="M-4 18 L0 -26 L6 18 Z" fill="#7ec982" stroke="#3f7543" stroke-width="2" />
+            <path d="M6 18 L18 -12 L14 18 Z" fill="#6ab06e" stroke="#3f7543" stroke-width="2" />
+            <circle cx="-7" cy="35" r="2.8" fill="#4a4036" /><circle cx="7" cy="35" r="2.8" fill="#4a4036" />
+            <circle cx="-12" cy="41" r="3" fill="#f5a6a6" opacity="0.7" /><circle cx="12" cy="41" r="3" fill="#f5a6a6" opacity="0.7" />
+            <path d="M-4 42 Q0 46 4 42" stroke="#4a4036" stroke-width="2" fill="none" />
+          </g>
+
+          <!-- Plant 5: Monstera (Bottom Center-Left) -->
+          <g transform="translate(290, 275)" class="plant-group">
+            <polygon points="-26,18 26,18 20,60 -20,60" fill="#e69a7c" stroke="#b06a4f" stroke-width="2.5" />
+            <path d="M-4 18 Q-25 -10 -38 0" stroke="#4d8a55" stroke-width="3" fill="none" />
+            <circle cx="-38" cy="0" r="14" fill="#5da866" stroke="#3f7543" stroke-width="2" />
+            <path d="M4 18 Q25 -12 36 -2" stroke="#4d8a55" stroke-width="3" fill="none" />
+            <circle cx="36" cy="-2" r="15" fill="#6ab873" stroke="#3f7543" stroke-width="2" />
+            <path d="M0 18 L0 -12" stroke="#4d8a55" stroke-width="3" />
+            <circle cx="0" cy="-16" r="13" fill="#5da866" stroke="#3f7543" stroke-width="2" />
+            <circle cx="-8" cy="36" r="2.8" fill="#4a4036" /><circle cx="8" cy="36" r="2.8" fill="#4a4036" />
+            <path d="M-5 44 Q0 48 5 44" stroke="#4a4036" stroke-width="2" fill="none" />
+          </g>
+
+          <!-- Plant 6: Pothos (Bottom Right) -->
+          <g transform="translate(600, 278)" class="plant-group">
+            <polygon points="-26,18 26,18 20,58 -20,58" fill="#faf5ef" stroke="#c7b6a1" stroke-width="2.5" />
+            <path d="M-20 20 Q-38 24 -44 8" stroke="#5c9e64" stroke-width="2.5" fill="none" />
+            <circle cx="-44" cy="8" r="8" fill="#7dc486" stroke="#4a8050" stroke-width="1.5" />
+            <circle cx="-26" cy="2" r="10" fill="#6eb877" stroke="#4a8050" stroke-width="1.5" />
+            <circle cx="0" cy="-4" r="11" fill="#7dc486" stroke="#4a8050" stroke-width="1.5" />
+            <circle cx="24" cy="4" r="10" fill="#6eb877" stroke="#4a8050" stroke-width="1.5" />
+            <circle cx="40" cy="18" r="8" fill="#7dc486" stroke="#4a8050" stroke-width="1.5" />
+            <circle cx="-8" cy="36" r="2.8" fill="#4a4036" /><circle cx="8" cy="36" r="2.8" fill="#4a4036" />
+            <circle cx="-13" cy="42" r="3" fill="#f5a6a6" opacity="0.7" /><circle cx="13" cy="42" r="3" fill="#f5a6a6" opacity="0.7" />
+            <path d="M-4 43 Q0 46 4 43" stroke="#4a4036" stroke-width="2" fill="none" />
+          </g>
+
+          <!-- Cute Puppy (Center) -->
+          <g id="puppy">
+            <!-- Wagging Tail -->
+            <path class="tail-wag" d="M416 318 Q434 300 426 286" stroke="#c99b6d" stroke-width="7" stroke-linecap="round" fill="none" />
+            <!-- Body -->
+            <ellipse cx="400" cy="322" rx="22" ry="20" fill="#e6c49a" stroke="#a67c52" stroke-width="2.5" />
+            <!-- Paws -->
+            <ellipse cx="388" cy="339" rx="7" ry="5" fill="#f2d9b8" stroke="#a67c52" stroke-width="2" />
+            <ellipse cx="412" cy="339" rx="7" ry="5" fill="#f2d9b8" stroke="#a67c52" stroke-width="2" />
+            <!-- Ears -->
+            <ellipse cx="372" cy="282" rx="10" ry="18" transform="rotate(15 372 282)" fill="#a6764c" stroke="#785130" stroke-width="2.5" />
+            <ellipse cx="428" cy="282" rx="10" ry="18" transform="rotate(-15 428 282)" fill="#a6764c" stroke="#785130" stroke-width="2.5" />
+            <!-- Head -->
+            <circle cx="400" cy="284" r="26" fill="#e6c49a" stroke="#a67c52" stroke-width="2.5" />
+            <!-- Eyes -->
+            <circle cx="389" cy="282" r="4.5" fill="#3b2f26" />
+            <circle cx="411" cy="282" r="4.5" fill="#3b2f26" />
+            <circle cx="387.5" cy="280.5" r="1.5" fill="#ffffff" />
+            <circle cx="409.5" cy="280.5" r="1.5" fill="#ffffff" />
+            <!-- Blush -->
+            <ellipse cx="381" cy="291" rx="4.5" ry="2.5" fill="#f59ea8" opacity="0.8" />
+            <ellipse cx="419" cy="291" rx="4.5" ry="2.5" fill="#f59ea8" opacity="0.8" />
+            <!-- Nose & Smile -->
+            <ellipse cx="400" cy="290" rx="3.5" ry="2.5" fill="#3b2f26" />
+            <path d="M394 295 Q400 299 406 295" stroke="#3b2f26" stroke-width="2" fill="none" stroke-linecap="round" />
+          </g>
+
+          <!-- Watering Effects (Shown when Pump is ON) -->
+          <g id="wateringFX" class="hidden">
+            <text x="142" y="235" font-size="22" class="drop-anim">💧</text>
+            <text x="280" y="245" font-size="22" class="drop-anim" style="animation-delay:0.3s;">💧</text>
+            <text x="590" y="250" font-size="22" class="drop-anim" style="animation-delay:0.5s;">💧</text>
+            <text x="195" y="150" font-size="18" class="sparkle-anim">✨</text>
+            <text x="480" y="140" font-size="18" class="sparkle-anim" style="animation-delay:0.6s;">✨</text>
+            <text x="330" y="255" font-size="18" class="sparkle-anim" style="animation-delay:0.3s;">✨</text>
+          </g>
+
+          <!-- Speech Bubble for Alerts / Status -->
+          <g id="speechBubble" class="hidden">
+            <rect x="315" y="185" width="170" height="44" rx="16" fill="#fffdf9" stroke="#d9a066" stroke-width="3" />
+            <polygon points="392,229 400,242 408,229" fill="#fffdf9" stroke="#d9a066" stroke-width="3" />
+            <rect x="390" y="226" width="20" height="6" fill="#fffdf9" />
+            <text id="bubbleText" x="400" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#8f2f2f">Sắp hết nước rồi! 💦</text>
+          </g>
+        </svg>
+
+        <!-- Floating Status Pill inside Scene -->
+        <div class="absolute top-3 left-3 bg-white/90 backdrop-blur-sm border-2 border-[#d9c3a9] px-3 py-1 rounded-full text-xs font-bold text-[#4a4036] shadow-sm flex items-center gap-1.5">
+          <span id="sceneStatusIcon">☀️</span>
+          <span id="sceneStatusText">Khu vườn đang vui vẻ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sensor & Status Cards (2 Columns) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Water Level Card -->
+      <div class="wood-card p-5 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-slate-500">Trạng thái máy bơm</span>
-          <i id="pumpIcon" class="fa-solid fa-power-off text-slate-400 text-lg"></i>
+          <span class="text-sm font-bold text-[#7a6d5e]">💧 Mực nước trong bình</span>
+          <span class="text-2xl">🫗</span>
         </div>
-        <div class="my-2">
-          <span id="pumpBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-600">
-            <span id="pumpDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-            <span id="pumpText">Đang tắt</span>
+        <div class="flex items-baseline gap-1">
+          <span id="waterValue" class="text-4xl font-bold text-[#3f5946]">75</span>
+          <span class="text-lg font-bold text-[#7a6d5e]">%</span>
+        </div>
+        <div class="w-full bg-[#e8dfd3] rounded-full h-4 overflow-hidden border border-[#d1c3b0]">
+          <div id="waterBar" class="bg-[#64b5f6] h-4 rounded-full transition-all duration-500" style="width: 75%"></div>
+        </div>
+        <p id="waterStatus" class="text-xs font-bold text-[#3b7eb8]">✨ Lượng nước dồi dào</p>
+      </div>
+
+      <!-- Pump Status Card -->
+      <div class="wood-card p-5 flex flex-col justify-between space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-[#7a6d5e]">⚡ Trạng thái máy bơm</span>
+          <span id="pumpIcon" class="text-2xl">💤</span>
+        </div>
+        <div>
+          <span id="pumpBadge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold bg-[#efe8dd] text-[#7a6d5e] border border-[#d9c9b4]">
+            <span id="pumpDot" class="w-2.5 h-2.5 rounded-full bg-[#a69888]"></span>
+            <span id="pumpText">Đang nghỉ</span>
           </span>
         </div>
-        <p id="modeNote" class="text-xs text-slate-500">Chế độ hiện tại: Tự động</p>
+        <p id="modeNote" class="text-xs font-bold text-[#7a6d5e]">🤖 Chế độ hiện tại: Bảo vệ tự động</p>
       </div>
     </div>
 
-    <!-- Controls & Log -->
+    <!-- Controls & Activity Log -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Control Panel -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100 space-y-4">
-        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-sliders text-emerald-600"></i> Bảng điều khiển
+      <div class="wood-card p-5 space-y-4">
+        <h2 class="text-base font-bold text-[#3f5946] flex items-center gap-2">
+          🎛️ Bảng điều khiển
         </h2>
 
-        <!-- Mode Toggle -->
-        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl">
+        <!-- Auto Protection Toggle -->
+        <div class="flex items-center justify-between bg-[#f7f2ea] p-3.5 rounded-2xl border border-[#e3d6c3]">
           <div>
-            <p class="text-sm font-semibold">Chế độ tự động</p>
-            <p class="text-xs text-slate-500">Tự bật bơm khi độ ẩm đất dưới 40%</p>
+            <p class="text-sm font-bold text-[#4a4036]">🤖 Bảo vệ tự động</p>
+            <p class="text-xs text-[#7a6d5e]">Tự ngắt bơm khi mực nước dưới 10%</p>
           </div>
           <label class="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" id="autoModeToggle" class="sr-only peer" checked onchange="onModeChange()">
-            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+            <div class="w-12 h-7 bg-[#d1c3b0] rounded-full peer peer-checked:bg-[#7eb08c] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
           </label>
         </div>
 
         <!-- Manual Pump Button -->
-        <button id="manualPumpBtn" onclick="toggleManualPump()" class="w-full py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
-          <i class="fa-solid fa-faucet-drip"></i>
-          <span id="manualBtnText">Bật bơm thủ công</span>
+        <button id="manualPumpBtn" onclick="toggleManualPump()" class="btn-cozy w-full py-3.5 rounded-2xl font-bold text-white bg-[#7eb08c] hover:bg-[#6da17c] border-2 border-[#5d8a6a] shadow-[0_4px_0_#5d8a6a] disabled:bg-[#d1c3b0] disabled:border-[#b5a795] disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center gap-2 text-base">
+          <span id="manualBtnIcon">🚿</span>
+          <span id="manualBtnText">Tưới nước ngay (Bật bơm)</span>
         </button>
       </div>
 
       <!-- Activity Log -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100 flex flex-col">
+      <div class="wood-card p-5 flex flex-col">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-            <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i> Nhật ký hoạt động
+          <h2 class="text-base font-bold text-[#3f5946] flex items-center gap-2">
+            📜 Nhật ký khu vườn
           </h2>
-          <button onclick="clearLog()" class="text-xs text-slate-400 hover:text-slate-600">Xóa</button>
+          <button onclick="clearLog()" class="text-xs font-bold text-[#a69888] hover:text-[#d66b6b] transition">🗑️ Xóa</button>
         </div>
-        <ul id="logList" class="text-sm space-y-2 max-h-40 overflow-y-auto pr-1 text-slate-600">
-          <li class="text-xs text-slate-400">Hệ thống đã sẵn sàng...</li>
+        <ul id="logList" class="text-sm space-y-2 max-h-36 overflow-y-auto pr-1 text-[#5c5145]">
+          <li class="text-xs text-[#9c8e7e]">🚀 Khu vườn đã sẵn sàng...</li>
         </ul>
       </div>
     </div>
 
-    <!-- Demo Simulation Panel -->
-    <div class="bg-slate-900 text-slate-100 rounded-2xl p-5 shadow-lg space-y-4">
+    <!-- Demo Simulation Slider -->
+    <div class="bg-[#4a4036] text-[#f5ede1] rounded-3xl p-5 shadow-lg border-2 border-[#362e26] space-y-3">
       <div class="flex items-center justify-between flex-wrap gap-2">
-        <h2 class="text-base font-bold flex items-center gap-2 text-emerald-400">
-          <i class="fa-solid fa-flask"></i> Khu vực giả lập cảm biến (Dùng khi thuyết trình)
+        <h2 class="text-sm font-bold flex items-center gap-2 text-[#ffe08a]">
+          🧪 Thanh trượt giả lập mực nước (Dùng khi thuyết trình)
         </h2>
-        <span class="text-xs text-slate-400">Kéo thanh trượt để mô phỏng số liệu từ ESP32</span>
+        <span class="text-xs text-[#c7b8a5]">Kéo để thử phản ứng của cún & cảnh báo 🎚️</span>
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <div class="flex justify-between text-sm mb-1">
-            <label for="soilSlider">Giả lập Độ ẩm đất</label>
-            <span class="font-bold text-emerald-400"><span id="soilSliderVal">55</span>%</span>
-          </div>
-          <input id="soilSlider" type="range" min="0" max="100" value="55" oninput="updateSimulation()" class="w-full accent-emerald-500 cursor-pointer" />
-        </div>
-
-        <div>
-          <div class="flex justify-between text-sm mb-1">
-            <label for="waterSlider">Giả lập Mực nước trong bình</label>
-            <span class="font-bold text-sky-400"><span id="waterSliderVal">75</span>%</span>
-          </div>
-          <input id="waterSlider" type="range" min="0" max="100" value="75" oninput="updateSimulation()" class="w-full accent-sky-400 cursor-pointer" />
-        </div>
+      <div class="flex items-center gap-4">
+        <input id="waterSlider" type="range" min="0" max="100" value="75" oninput="updateSimulation()" class="w-full accent-[#7eb08c] cursor-pointer" />
+        <span class="font-bold text-[#8fd3f4] w-12 text-right"><span id="waterSliderVal">75</span>%</span>
       </div>
     </div>
 
@@ -162,7 +372,6 @@
     let wifiConnected = true;
     let autoMode = true;
     let pumpOn = false;
-    let soilMoisture = 55;
     let waterLevel = 75;
     let lastSyncedEntryId = null;
     let lastAlertMsg = "";
@@ -171,13 +380,13 @@
       const list = document.getElementById('logList');
       const time = new Date().toLocaleTimeString('vi-VN');
       const li = document.createElement('li');
-      li.className = 'flex items-start gap-2 text-xs border-b border-slate-100 pb-1.5';
-      li.innerHTML = `<span class="text-slate-400 shrink-0">[${time}]</span><span>${message}</span>`;
+      li.className = 'flex items-start gap-2 text-xs border-b border-[#efe8dd] pb-1.5';
+      li.innerHTML = `<span class="text-[#a69888] shrink-0">[${time}]</span><span>${message}</span>`;
       list.prepend(li);
     }
 
     function clearLog() {
-      document.getElementById('logList').innerHTML = '<li class="text-xs text-slate-400">Đã xóa nhật ký.</li>';
+      document.getElementById('logList').innerHTML = '<li class="text-xs text-[#9c8e7e]">🧹 Đã dọn sạch nhật ký.</li>';
     }
 
     function toggleWifi() {
@@ -187,72 +396,52 @@
       const text = document.getElementById('wifiText');
 
       if (wifiConnected) {
-        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-emerald-500 hover:bg-emerald-400 transition';
-        icon.className = 'fa-solid fa-wifi';
+        btn.className = 'btn-cozy flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold bg-[#7eb08c] text-white border-2 border-[#5d8a6a] shadow-[0_3px_0_#5d8a6a]';
+        icon.textContent = '📶';
         text.textContent = 'Đã kết nối WiFi';
-        addLog('Đã khôi phục kết nối WiFi với thiết bị.');
+        addLog('✅ Đã kết nối lại WiFi với bình tưới!');
       } else {
-        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-red-600 hover:bg-red-500 transition';
-        icon.className = 'fa-solid fa-wifi';
+        btn.className = 'btn-cozy flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold bg-[#d66b6b] text-white border-2 border-[#a84a4a] shadow-[0_3px_0_#a84a4a]';
+        icon.textContent = '📵';
         text.textContent = 'Mất kết nối WiFi';
-        addLog('Cảnh báo: Mất kết nối WiFi với bình tưới!');
+        addLog('🚨 Cảnh báo: Mất kết nối WiFi!');
       }
       renderUI();
     }
 
     function onModeChange() {
       autoMode = document.getElementById('autoModeToggle').checked;
-      addLog(autoMode ? 'Chuyển sang chế độ Tự động.' : 'Chuyển sang chế độ Thủ công.');
+      addLog(autoMode ? '🤖 Bật chế độ bảo vệ tự động.' : '✋ Chuyển sang chế độ Thủ công.');
       evaluateAutoLogic();
       renderUI();
     }
 
     function toggleManualPump() {
       if (!wifiConnected) {
-        addLog('Không thể điều khiển: Đang mất kết nối WiFi.');
+        addLog('❌ Không thể điều khiển: Đang mất kết nối WiFi.');
         return;
       }
       if (waterLevel < 10 && !pumpOn) {
-        addLog('Không thể bật bơm: Bình sắp cạn nước (<10%).');
+        addLog('⛔ Bình gần cạn nước (<10%), hãy châm thêm nước!');
         return;
       }
-      if (autoMode) {
-        autoMode = false;
-        document.getElementById('autoModeToggle').checked = false;
-        addLog('Tự động chuyển sang chế độ Thủ công để điều khiển.');
-      }
       pumpOn = !pumpOn;
-      addLog(pumpOn ? 'Đã bật máy bơm thủ công.' : 'Đã tắt máy bơm thủ công.');
+      addLog(pumpOn ? '💦 Đã bật máy bơm tưới cây!' : '🛑 Đã tắt máy bơm.');
       renderUI();
     }
 
     function updateSimulation() {
-      soilMoisture = parseInt(document.getElementById('soilSlider').value, 10);
       waterLevel = parseInt(document.getElementById('waterSlider').value, 10);
-      document.getElementById('soilSliderVal').textContent = soilMoisture;
       document.getElementById('waterSliderVal').textContent = waterLevel;
-
       evaluateAutoLogic();
       renderUI();
     }
 
     function evaluateAutoLogic() {
       if (!wifiConnected) return;
-
-      if (waterLevel < 10 && pumpOn) {
+      if (autoMode && waterLevel < 10 && pumpOn) {
         pumpOn = false;
-        addLog('Tự động NGẮT bơm khẩn cấp vì bình gần hết nước (<10%)!');
-        return;
-      }
-
-      if (autoMode) {
-        if (soilMoisture < 40 && waterLevel >= 10 && !pumpOn) {
-          pumpOn = true;
-          addLog(`Độ ẩm đất thấp (${soilMoisture}%), tự động BẬT máy bơm.`);
-        } else if (soilMoisture >= 40 && pumpOn) {
-          pumpOn = false;
-          addLog(`Độ ẩm đất đạt (${soilMoisture}%), tự động TẮT máy bơm.`);
-        }
+        addLog('🚨 Tự động NGẮT bơm khẩn cấp vì mực nước < 10%!');
       }
     }
 
@@ -260,79 +449,118 @@
       if (!msg || msg === lastAlertMsg) return;
       lastAlertMsg = msg;
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Bình Tưới Nước Thông Minh", { body: msg });
+        new Notification("🌱 Khu Vườn Mini", { body: msg });
       }
     }
 
     function renderUI() {
-      document.getElementById('soilValue').textContent = soilMoisture;
-      const soilBar = document.getElementById('soilBar');
-      const soilStatus = document.getElementById('soilStatus');
-      soilBar.style.width = soilMoisture + '%';
-      if (soilMoisture < 40) {
-        soilBar.className = 'bg-amber-500 h-2.5 rounded-full transition-all duration-300';
-        soilStatus.textContent = 'Đất khô - Cần tưới nước';
-        soilStatus.className = 'text-xs text-amber-600 mt-2 font-medium';
-      } else {
-        soilBar.className = 'bg-emerald-500 h-2.5 rounded-full transition-all duration-300';
-        soilStatus.textContent = 'Độ ẩm lý tưởng';
-        soilStatus.className = 'text-xs text-emerald-700 mt-2 font-medium';
-      }
-
+      // Water Level Card
       document.getElementById('waterValue').textContent = waterLevel;
       const waterBar = document.getElementById('waterBar');
       const waterStatus = document.getElementById('waterStatus');
       waterBar.style.width = waterLevel + '%';
+
       if (waterLevel < 20) {
-        waterBar.className = 'bg-red-500 h-2.5 rounded-full transition-all duration-300';
-        waterStatus.textContent = 'Sắp hết nước! Hãy châm thêm';
-        waterStatus.className = 'text-xs text-red-600 mt-2 font-medium';
+        waterBar.className = 'bg-[#e07a7a] h-4 rounded-full transition-all duration-500';
+        waterStatus.textContent = '⚠️ Sắp hết nước! Hãy châm thêm nhé';
+        waterStatus.className = 'text-xs font-bold text-[#c24c4c]';
       } else {
-        waterBar.className = 'bg-sky-500 h-2.5 rounded-full transition-all duration-300';
-        waterStatus.textContent = 'Lượng nước dồi dào';
-        waterStatus.className = 'text-xs text-sky-700 mt-2 font-medium';
+        waterBar.className = 'bg-[#64b5f6] h-4 rounded-full transition-all duration-500';
+        waterStatus.textContent = '✨ Lượng nước dồi dào';
+        waterStatus.className = 'text-xs font-bold text-[#3b7eb8]';
       }
 
+      // Pump Card
       const pumpBadge = document.getElementById('pumpBadge');
       const pumpDot = document.getElementById('pumpDot');
       const pumpText = document.getElementById('pumpText');
       const pumpIcon = document.getElementById('pumpIcon');
       const manualBtn = document.getElementById('manualPumpBtn');
+      const manualBtnIcon = document.getElementById('manualBtnIcon');
       const manualBtnText = document.getElementById('manualBtnText');
 
       if (pumpOn) {
-        pumpBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold bg-emerald-100 text-emerald-700';
-        pumpDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
-        pumpText.textContent = 'Đang bơm nước...';
-        pumpIcon.className = 'fa-solid fa-faucet-drip text-emerald-600 text-lg';
-        manualBtn.className = 'w-full py-3 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition flex items-center justify-center gap-2';
-        manualBtnText.textContent = 'Tắt máy bơm';
+        pumpBadge.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold bg-[#dff2e3] text-[#2f6e3f] border border-[#9fd1aa]';
+        pumpDot.className = 'w-2.5 h-2.5 rounded-full bg-[#4caf65] animate-pulse';
+        pumpText.textContent = 'Đang tưới cây... 💦';
+        pumpIcon.textContent = '🌊';
+        manualBtn.className = 'btn-cozy w-full py-3.5 rounded-2xl font-bold text-white bg-[#d66b6b] hover:bg-[#c25757] border-2 border-[#a84a4a] shadow-[0_4px_0_#a84a4a] flex items-center justify-center gap-2 text-base';
+        manualBtnIcon.textContent = '🛑';
+        manualBtnText.textContent = 'Dừng tưới nước';
       } else {
-        pumpBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-600';
-        pumpDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
-        pumpText.textContent = 'Đang tắt';
-        pumpIcon.className = 'fa-solid fa-power-off text-slate-400 text-lg';
-        manualBtn.className = 'w-full py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition flex items-center justify-center gap-2';
-        manualBtnText.textContent = 'Bật bơm thủ công';
+        pumpBadge.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold bg-[#efe8dd] text-[#7a6d5e] border border-[#d9c9b4]';
+        pumpDot.className = 'w-2.5 h-2.5 rounded-full bg-[#a69888]';
+        pumpText.textContent = 'Đang nghỉ';
+        pumpIcon.textContent = '💤';
+        manualBtn.className = 'btn-cozy w-full py-3.5 rounded-2xl font-bold text-white bg-[#7eb08c] hover:bg-[#6da17c] border-2 border-[#5d8a6a] shadow-[0_4px_0_#5d8a6a] disabled:bg-[#d1c3b0] disabled:border-[#b5a795] disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center gap-2 text-base';
+        manualBtnIcon.textContent = '🚿';
+        manualBtnText.textContent = 'Tưới nước ngay (Bật bơm)';
       }
 
       manualBtn.disabled = !wifiConnected || (waterLevel < 10 && !pumpOn);
-      document.getElementById('modeNote').textContent = 'Chế độ hiện tại: ' + (autoMode ? 'Tự động' : 'Thủ công');
+      document.getElementById('modeNote').textContent = 'Chế độ hiện tại: ' + (autoMode ? '🤖 Bảo vệ tự động' : '✋ Thủ công');
 
+      // SVG Room Reactions
+      const skyLeft = document.getElementById('skyLeft');
+      const skyRight = document.getElementById('skyRight');
+      const sunLeft = document.getElementById('sunLeft');
+      const sunRight = document.getElementById('sunRight');
+      const wateringFX = document.getElementById('wateringFX');
+      const speechBubble = document.getElementById('speechBubble');
+      const bubbleText = document.getElementById('bubbleText');
+      const sceneStatusIcon = document.getElementById('sceneStatusIcon');
+      const sceneStatusText = document.getElementById('sceneStatusText');
+      const plants = document.querySelectorAll('.plant-group');
+
+      // Sky color based on WiFi
+      if (!wifiConnected) {
+        skyLeft.setAttribute('fill', '#b5c2c9');
+        skyRight.setAttribute('fill', '#b5c2c9');
+        sunLeft.setAttribute('opacity', '0.25');
+        sunRight.setAttribute('opacity', '0.25');
+        sceneStatusIcon.textContent = '📵';
+        sceneStatusText.textContent = 'Đang mất kết nối WiFi...';
+      } else {
+        skyLeft.setAttribute('fill', '#b8dff2');
+        skyRight.setAttribute('fill', '#b8dff2');
+        sunLeft.setAttribute('opacity', '1');
+        sunRight.setAttribute('opacity', '1');
+        sceneStatusIcon.textContent = pumpOn ? '💦' : (waterLevel < 20 ? '🥺' : '☀️');
+        sceneStatusText.textContent = pumpOn
+          ? 'Đang tưới nước mát lành!'
+          : (waterLevel < 20 ? 'Cần châm thêm nước!' : 'Khu vườn đang vui vẻ');
+      }
+
+      // Watering FX & Plant bounce
+      if (pumpOn && wifiConnected) {
+        wateringFX.classList.remove('hidden');
+        plants.forEach(p => p.classList.add('plant-happy'));
+      } else {
+        wateringFX.classList.add('hidden');
+        plants.forEach(p => p.classList.remove('plant-happy'));
+      }
+
+      // Alert Banner & Puppy Speech Bubble
       const alertBanner = document.getElementById('alertBanner');
       const alertText = document.getElementById('alertText');
+
       if (!wifiConnected) {
         alertBanner.classList.remove('hidden');
         alertText.textContent = 'Mất kết nối WiFi! Không thể gửi lệnh hoặc nhận số liệu mới từ bình tưới.';
+        speechBubble.classList.remove('hidden');
+        bubbleText.textContent = 'Mất sóng WiFi rồi! 📵';
         maybeNotify(alertText.textContent);
       } else if (waterLevel < 20) {
         alertBanner.classList.remove('hidden');
         alertText.textContent = waterLevel < 10
           ? 'Nguy hiểm: Bình gần cạn nước (<10%), máy bơm đã tự ngắt để bảo vệ động cơ!'
           : 'Cảnh báo: Mực nước trong bình dưới 20%, vui lòng châm thêm nước.';
+        speechBubble.classList.remove('hidden');
+        bubbleText.textContent = waterLevel < 10 ? 'Cạn nước rồi! ⛔' : 'Sắp hết nước rồi! 💦';
         maybeNotify(alertText.textContent);
       } else {
         alertBanner.classList.add('hidden');
+        speechBubble.classList.add('hidden');
         lastAlertMsg = "";
       }
     }
@@ -357,7 +585,7 @@
 
         if (data.entry_id && data.entry_id !== lastSyncedEntryId) {
           lastSyncedEntryId = data.entry_id;
-          addLog(`Đồng bộ ThingSpeak #${data.entry_id}: mực nước ${waterLevel}%.`);
+          addLog(`☁️ Đồng bộ ThingSpeak #${data.entry_id}: mực nước ${waterLevel}%.`);
         }
 
         evaluateAutoLogic();
